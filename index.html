@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>椭圆上的等腰三角形</title>
+<meta name="description" content="用“两圆一线”数清椭圆上的等腰三角形，可拖动、可分步播放的互动课件。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='14' ry='9' fill='none' stroke='%231f3a5f' stroke-width='2.5'/%3E%3Cpath d='M16 7 27 21 5 21Z' fill='%23d9bd7c' stroke='%231f3a5f' stroke-width='1.5'/%3E%3C/svg%3E">
+<style>
+/* Material Design 3，浅色 */
+:root{
+  --primary:#1f3a5f; --on-primary:#fff; --primary-c:#d5deea; --on-primary-c:#12243c;
+  --second-c:#dbe3ee; --on-second-c:#12243c;
+  --surface:#fff; --sc:#f2f4f7; --sc-high:#e6eaf0; --ink:#1c2026; --soft:#4a515b; --outline:#7a828d; --edge:#ccd1d8; --error:#8f3a36;
+  /* 图形 */
+  --board:#fff; --grid:#f0f2f5; --axis:#adb3bb; --body:#fff;
+  --tri:#d9bd7c; --line:#4b7360; --c1:#a3603f; --c2:#3a6191; --bad:#7a828d; --t1:#2c5282; --t2:#4b7360; --no:#9a4541;
+  --math:"Cambria Math","STIX Two Math","Latin Modern Math",Cambria,"Times New Roman",serif;
+  --ease:cubic-bezier(.2,0,0,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+/* 按 85 寸触摸屏（宽约 1.88 米）定的尺寸：1rem ≈ 屏宽的 1%，约 19 毫米，与分辨率和系统缩放无关 */
+html{font-size:clamp(14px,min(1vw,1.78vh),50px);overscroll-behavior:none}
+html,body{height:100%;margin:0}
+body{font-family:Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);background:var(--surface);
+  display:grid;grid-template-columns:minmax(0,1fr) 28rem;height:100dvh;overflow:hidden;line-height:1.65}
+body.left{grid-template-columns:28rem minmax(0,1fr)}
+body.left #side{order:-1;border:0;border-right:1px solid var(--edge)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+/* 状态层 */
+button:not(:disabled):hover{background-image:linear-gradient(rgb(31 31 31/.08),rgb(31 31 31/.08))}
+button:not(:disabled):active{background-image:linear-gradient(rgb(31 31 31/.14),rgb(31 31 31/.14))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+#svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#svg.drag{touch-action:none;cursor:grab}
+#badge{position:absolute;left:.7rem;top:.6rem;padding:.1rem .5rem;border-radius:.4rem;background:var(--surface);color:var(--soft);font-size:.95rem}
+
+#side{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--surface);border-left:1px solid var(--edge)}
+#panel{flex:1;min-height:0;overflow-y:auto;padding:1.4rem 1.5rem .8rem;font-size:1.05rem;scrollbar-width:thin}
+#panel h2{font-size:1.75rem;font-weight:400;line-height:1.3;margin:0 0 .9rem;text-wrap:balance}
+#panel p{margin:0 0 .75rem}
+#panel ul{margin:0 0 .75rem;padding-left:1.1em}
+#panel li{margin-bottom:.4rem}
+
+/* 操作台：所有要点的东西都在这里，翻页键位置始终不变 */
+#console{flex:none;margin:0 .7rem max(.7rem,env(safe-area-inset-bottom));padding:.7rem .7rem .2rem;display:grid;gap:.5rem;background:var(--sc);border-radius:1.4rem}
+#ctl{display:grid;gap:.45rem}
+#ctl:empty{display:none}
+.go{display:grid;grid-template-columns:1fr 1.7fr;gap:.5rem}
+.btn{min-height:2.6rem;border-radius:1.3rem;font-size:1rem;font-weight:500;background-color:var(--second-c);color:var(--on-second-c)}
+.btn.main{background-color:var(--primary);color:var(--on-primary)}
+.btn:disabled{background-color:rgb(31 31 31/.12);color:rgb(31 31 31/.38);cursor:default}
+#real{min-height:2.2rem;font-size:.92rem;background-color:transparent;color:var(--primary);border:1px solid var(--outline)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--edge)}
+nav button{position:relative;min-height:2.4rem;padding:0;color:var(--soft);white-space:nowrap;font-size:.95rem;font-weight:500;border-radius:.5rem .5rem 0 0}
+nav button::after{content:"";position:absolute;left:50%;bottom:-1px;width:0;height:3px;border-radius:3px 3px 0 0;background:var(--primary);transform:translateX(-50%);transition:width .3s var(--ease)}
+nav button[aria-current=true]{color:var(--primary)}
+nav button[aria-current=true]::after{width:60%}
+.util{display:flex;align-items:center;gap:.2rem;font-size:.92rem;color:var(--soft);padding-left:.6rem}
+.util span{flex:1;font-variant-numeric:tabular-nums}
+.util button{min-height:2.2rem;padding:0 .8rem;border-radius:1.1rem;color:var(--primary);font-weight:500}
+
+/* 分段按钮 */
+.set{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--outline);border-radius:1.3rem;overflow:hidden;background:var(--surface)}
+.set>*+*{border-left:1px solid var(--outline)}
+.pick{min-height:2.4rem;padding:.2rem;line-height:1.3;font-size:.95rem;font-weight:500;transition:background-color .2s var(--ease)}
+.pick[aria-pressed=true]{background-color:var(--second-c);color:var(--on-second-c)}
+.pick:focus-visible,.set .thumb:focus-visible{outline-offset:-4px}
+/* 滑块 */
+.slide{display:flex;align-items:center;gap:.8rem;color:var(--soft);padding:0 .5rem}
+input[type=range]{--v:0%;-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:2.6rem;margin:0;background:none;cursor:pointer;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:.8rem;border-radius:.4rem;background:linear-gradient(to right,var(--primary) var(--v),var(--primary-c) var(--v))}
+input[type=range]::-moz-range-track{height:.8rem;border-radius:.4rem;background:linear-gradient(to right,var(--primary) var(--v),var(--primary-c) var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:1.1rem;height:2.3rem;margin-top:-.75rem;border:0;border-radius:0;background:radial-gradient(circle at 50% .2rem,var(--primary) .2rem,transparent .21rem),radial-gradient(circle at 50% calc(100% - .2rem),var(--primary) .2rem,transparent .21rem),linear-gradient(var(--primary),var(--primary)) center/.4rem calc(100% - .4rem) no-repeat,var(--sc)}
+input[type=range]::-moz-range-thumb{width:1.1rem;height:2.3rem;border:0;border-radius:0;background:linear-gradient(var(--primary),var(--primary)) center/.4rem 100% no-repeat,var(--sc)}
+/* 三角形卡片 */
+.wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}
+.wall .thumb:nth-child(n+9):nth-child(-n+12),.wall .thumb:nth-child(n+17){margin-top:.35rem}
+.thumb{padding:.25rem;min-width:0;background-color:var(--surface)}
+.wall .thumb{border:1px solid var(--edge);border-radius:.75rem}
+.thumb svg{display:block;width:100%;height:2rem}
+.wall .thumb svg{height:1.55rem}
+.thumb ellipse,.thumb path{fill:none;stroke:var(--outline);stroke-width:1.4}
+.thumb polygon{fill:var(--tri);fill-opacity:.8;stroke:#8a7038;stroke-width:1.2;stroke-linejoin:round}
+.thumb[aria-pressed=true]{background-color:var(--second-c)}
+.wall .thumb[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.thumb[aria-pressed=true] ellipse,.thumb[aria-pressed=true] path{stroke:var(--on-second-c)}
+
+.m{font-family:var(--math);font-size:1.08em;white-space:nowrap}
+.m i{font-style:italic}
+.m sup,.m sub{font-size:.68em;line-height:0}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.2;margin:0 .15em;font-size:.86em}
+.fr>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em 1px}
+.fr>span:last-child{padding:1px .25em 0}
+.eq{display:block;margin:.2rem 0 .9rem;font-size:1.2rem;overflow-x:auto}
+.quote{font-size:1.08rem;margin-bottom:1rem}
+.quote b{font-weight:700}
+.kline{color:var(--line);font-weight:700}.kc1{color:var(--c1);font-weight:700}.kc2{color:var(--c2);font-weight:700}
+.tally{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .8rem;margin-top:1.1rem}
+.tally b{white-space:nowrap;font-size:2.7rem;font-weight:400;line-height:1.1;font-family:var(--math);color:var(--primary)}
+.hint{color:var(--soft);font-size:.92rem}
+.bars{display:grid;gap:.55rem;margin-bottom:1rem}
+.bars div{display:grid;grid-template-columns:3.2rem 1fr 2.8rem;align-items:center;gap:.6rem}
+.bars u{display:block;height:.7rem;border-radius:.35rem;background:var(--edge);text-decoration:none}
+.bars .eqs u{background:var(--primary)}
+.bars .eqs{font-weight:700}
+.bars em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right;font-size:.95rem}
+.say{min-height:3.4em}
+.say.good b{color:var(--line)}
+.kinds{display:grid;margin:0!important;padding:0!important;list-style:none}
+.kinds li{display:flex;justify-content:space-between;gap:.7rem;border-top:1px solid var(--edge);padding:.5rem 0;margin:0!important}
+.big{display:flex;align-items:baseline;gap:1rem;margin-bottom:.8rem}
+.big b{font-size:5.4rem;font-weight:400;line-height:1;font-family:var(--math);font-variant-numeric:tabular-nums;color:var(--primary)}
+
+/* 图形 */
+.gl{stroke:var(--grid);stroke-width:1}
+.ax{stroke:var(--axis);stroke-width:1.2}
+.body{fill:var(--body)}
+.el{fill:none;stroke:var(--ink);stroke-width:2.6}
+.con{fill:none;stroke-width:2.4}
+.con.line,.arm.line{stroke:var(--line)}.con.c1,.arm.c1{stroke:var(--c1)}.con.c2,.arm.c2{stroke:var(--c2)}
+.con.new{stroke-dasharray:1;animation:draw var(--dur) linear both}
+.arm{opacity:0;stroke-width:2;animation:sweep var(--dur) linear both}
+.arm circle{stroke:none}.arm.c1 circle{fill:var(--c1)}.arm.c2 circle{fill:var(--c2)}
+.el.dim{stroke:var(--edge);stroke-dasharray:4 6}
+.pt.hv{fill:var(--board);stroke:var(--ink);stroke-width:2.5}
+.seg0{stroke:var(--ink);stroke-width:2;stroke-dasharray:3 7;stroke-linecap:round}
+.tri{fill:var(--tri);fill-opacity:.38;stroke:var(--ink);stroke-width:2.8;stroke-linejoin:round}
+.tri.faint{fill-opacity:.07;stroke-opacity:.3;stroke-width:1.2}
+.tri.no{fill-opacity:.14;stroke-opacity:.55;stroke-width:2}
+.tick{stroke:var(--ink);stroke-width:3;stroke-linecap:round;transition:opacity .2s}
+.morph .tick,.morph .lp{opacity:0}
+.pt{stroke:var(--board);stroke-width:2.5}
+.pt.line{fill:var(--line)}.pt.c1{fill:var(--c1)}.pt.c2{fill:var(--c2)}.pt.v{fill:var(--ink)}
+.pt.found{fill:var(--tri)}
+.hit{fill:transparent;cursor:pointer}
+.x{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+.xbg{fill:var(--board);stroke:var(--bad);stroke-width:2}
+.pop{animation:pop .4s cubic-bezier(.2,1.6,.4,1) both;transform-box:fill-box;transform-origin:center}
+.late{animation:fade .5s ease-out both}
+.lab{font-family:var(--math);font-size:24px;fill:var(--ink);paint-order:stroke;stroke:var(--board);stroke-width:5px;stroke-linejoin:round;font-style:italic;pointer-events:none}
+.lab tspan{font-size:15px;font-style:normal}
+.halo{fill:var(--primary);opacity:.12}
+.handle{fill:var(--primary);stroke:var(--board);stroke-width:3}
+/* 证明页：两个分数拼成 1 */
+.unit{display:flex;height:2.6rem;border-radius:.6rem;overflow:hidden;margin:.2rem 0 .3rem;color:#fff;font-variant-numeric:tabular-nums}
+.unit i{font-style:normal;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;background:var(--c1)}
+.unit i+i{background:var(--c2);flex:1;border-left:3px solid var(--surface)}
+.ends{display:flex;justify-content:space-between;color:var(--soft);font-size:.9rem;margin-bottom:.8rem}
+.chord{stroke-width:2;stroke-dasharray:3 6;stroke-linecap:round}.chord.c1{stroke:var(--c1)}.chord.c2{stroke:var(--c2)}
+/* 分类总览 */
+.cel{fill:var(--body);stroke:var(--ink);stroke-width:2}
+.t1{fill:var(--t1);fill-opacity:.12;stroke:var(--t1);stroke-width:2.4;stroke-linejoin:round}
+.t2{fill:var(--t2);fill-opacity:.12;stroke:var(--t2);stroke-width:2.4;stroke-linejoin:round;stroke-dasharray:7 5}
+.p1{fill:var(--t1)}.p2{fill:var(--t2)}
+.base{stroke:var(--ink);stroke-width:2}
+.xx{stroke:var(--no);stroke-width:3;stroke-linecap:round}
+.h{fill:var(--ink);font-weight:500}.vl{fill:var(--ink)}
+.ct{fill:var(--soft)}.ct .n{fill:var(--ink)}
+.sum{fill:var(--primary);font-family:var(--math)}
+.cellg{cursor:pointer}
+.key{display:inline-block;width:2.4rem;height:0;vertical-align:middle;border-top:.2rem solid var(--t1);margin-right:.5rem}
+.key.k2{border-top:.2rem dashed var(--t2)}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes sweep{0%{opacity:1;transform:rotate(var(--t))}96%{opacity:1}100%{opacity:0;transform:rotate(calc(var(--t) + 360deg))}}
+@keyframes pop{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+
+@media (max-width:820px){
+  html{font-size:16px}
+  body,body.left{grid-template-columns:minmax(0,1fr);grid-template-rows:32% minmax(0,1fr)}
+  body.left #side{order:0}
+  #panel{padding:.9rem 1.1rem .5rem}#panel h2{font-size:1.35rem;margin-bottom:.6rem}
+  #badge{left:.8rem;top:.4rem}
+  #side,body.left #side{border:0;border-top:1px solid var(--edge)}
+  #console{margin:0;border-radius:1.5rem 1.5rem 0 0;padding:.6rem .8rem max(.3rem,env(safe-area-inset-bottom));gap:.4rem}
+  nav{border:0}
+  .btn{min-height:3rem;border-radius:1.5rem}nav button{min-height:2.8rem}.pick{min-height:2.75rem;font-size:.92rem}input[type=range]{height:2.8rem}
+  .thumb svg,.wall .thumb svg{height:1.5rem}.tally b{font-size:2.1rem}.big b{font-size:3.6rem}
+  .util{display:none}
+}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="图形区">
+  <h1 class="sr">椭圆上的等腰三角形</h1>
+  <svg id="svg" role="img" aria-label="椭圆与三角形示意图"></svg><div id="badge"></div>
+</main>
+<aside id="side">
+  <section id="panel" aria-live="polite"></section>
+  <section id="console" aria-label="操作台">
+    <div id="ctl"></div>
+    <div class="go"><button class="btn" id="prev">上一步</button><button class="btn main" id="next">下一步</button></div>
+    <nav id="nav" aria-label="章节"></nav>
+    <div class="util"><span id="pos"></span><button id="swap"></button><button id="full">全屏</button></div>
+  </section>
+</aside>
+
+<script id="core">
+/* 纯计算：全部用解析式求交点，不做数值逼近。椭圆 x²/a² + y² = 1，a2 = a² */
+const PAIRS=[['A1','A2'],['B1','B2'],['A2','B2'],['A1','B2'],['A2','B1'],['A1','B1']];
+const kindOf=p=>p===0?'long':p===1?'short':'mixed';
+function verts(a2){const a=Math.sqrt(a2);return{A1:[-a,0],A2:[a,0],B1:[0,-1],B2:[0,1]}}
+/* 返回某一对顶点下“两圆一线”与椭圆的全部交点；ok=false 表示要舍去 */
+function candidates(p,a2){
+  const V=verts(a2),a=Math.sqrt(a2),out=[],eq3=Math.abs(a2-3)<1e-9;
+  const bad=(con,v)=>out.push({p,con,v,P:V[v],ok:false}), good=(con,x,y)=>out.push({p,con,P:[x,y],ok:true});
+  if(p===0){bad('line','B1');bad('line','B2');bad('c1','A2');bad('c2','A1')}
+  else if(p===1){
+    bad('line','A1');bad('line','A2');
+    [['c1',1],['c2',-1]].forEach(([con,s])=>{           // s=1：圆心 B1
+      bad(con,s>0?'B2':'B1');
+      if(eq3){bad(con,'A1');bad(con,'A2')}
+      else if(a2>2+1e-9){const y=-s*(a2-3)/(a2-1),x=a*Math.sqrt(1-y*y);good(con,-x,y);good(con,x,y)}
+    });
+  }else{
+    const [A,B]=PAIRS[p],sx=A==='A2'?1:-1,sy=B==='B2'?1:-1,oB=sy>0?'B1':'B2',oA=sx>0?'A1':'A2';
+    // 中垂线：y = a·x − (a²−1)/2（在 A2,B2 的坐标下）
+    const q=a2+1/a2,b=-a*(a2-1),c=(a2-1)**2/4-1,d=Math.sqrt(b*b-4*q*c);
+    [(-b+d)/(2*q),(-b-d)/(2*q)].forEach((x,i)=>{
+      if(eq3&&i===1)bad('line',oB);else good('line',sx*x,sy*(a*x-(a2-1)/2));
+    });
+    bad('c1',B);bad('c1',oB);                            // 圆心在长轴端点
+    bad('c2',A);bad('c2',oA);                            // 圆心在短轴端点
+    if(a2>3+1e-9){const y=-2/(a2-1),x=a*Math.sqrt(1-y*y);good('c2',-x,sy*y);good('c2',x,sy*y)}
+  }
+  return out;
+}
+/* 双曲线 x²/a² − y² = 1，A 为实轴端点，B 为虚轴端点（B 不在曲线上）。用于 a² ≥ 4 */
+function hcand(p,a2){
+  const V=verts(a2),a=Math.sqrt(a2),out=[];
+  const bad=(con,v)=>out.push({p,con,v,P:V[v],ok:false}), good=(con,x,y)=>out.push({p,con,P:[x,y],ok:true});
+  if(p===0)[['c1',-1],['c2',1]].forEach(([con,s])=>{const x=s*a*(3*a2+1)/(a2+1),y=Math.sqrt(x*x/a2-1);good(con,x,y);good(con,x,-y)});
+  else if(p===1){bad('line','A1');bad('line','A2')}
+  else{
+    const [A,B]=PAIRS[p],sx=A==='A2'?1:-1,sy=B==='B2'?1:-1;
+    const x=sx*(a+Math.sqrt(a2+2+2/a2))/(1+1/a2),y=Math.sqrt(x*x/a2-1);good('c1',x,y);good('c1',x,-y);
+    bad('c2',sx>0?'A1':'A2');
+    const v=2/(a2+1),u=a*Math.sqrt(1+v*v);good('c2',-u,sy*v);good('c2',u,sy*v);
+  }
+  return out;
+}
+const triangles=a2=>PAIRS.flatMap((_,p)=>candidates(p,a2).filter(c=>c.ok));
+</script>
+
+<script>
+const $=s=>document.querySelector(s), svg=$('#svg'), panel=$('#panel'), ctl=$('#ctl');
+const M=s=>`<span class="m">${s}</span>`, F=(n,d)=>`<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+const a2t='<i>a</i><sup>2</sup>', x2='<i>x</i><sup>2</sup>', y2='<i>y</i><sup>2</sup>';
+const pn=v=>`<i>${v[0]}</i><sub>${v[1]}</sub>`;
+const pairName=p=>M(pn(PAIRS[p][0])+'、'+pn(PAIRS[p][1]));
+const DEMO=6;
+const tally=(n,t)=>`<div class="tally"><b>${n}</b><span>${t}</span></div>`;
+
+const CH=['读题','试一试','两圆一线','汇总','拓展'];
+const STEPS=[
+{ch:0,a2:2026,title:'先看看真实的椭圆',html:`
+  <div class="quote">等腰△${M('<i>ABC</i>')} 的三个顶点均在椭圆 ${M(F(x2,'2026')+' + '+y2+' = 1')} 上，且 ${M('<i>A</i>、<i>B</i>、<i>C</i>')} 中<b>有且仅有两个点</b>是椭圆的顶点，满足条件的△${M('<i>ABC</i>')} 共有多少个？</div>
+  <p>长半轴约 45，短半轴只有 1。按真实比例画，它扁得像一条线，什么也看不清。</p>`},
+{ch:0,a2:DEMO,pairs:true,title:'抓住“有且仅有两个”',html:`
+  <p class="hint">为了看清，先画一张示意图。</p>
+  <p>椭圆有四个顶点。先从中选两个，再在椭圆上找第三个点 ${M('<i>P</i>')}，而且 ${M('<i>P</i>')} <b>不能</b>也是椭圆的顶点。</p>
+  <p>四个里选两个，共 6 种选法，按形状分成三类：</p>
+  <ul class="kinds"><li><span>长轴两端</span><span>1 种</span></li><li><span>短轴两端</span><span>1 种</span></li><li><span>一个长轴端点，一个短轴端点</span><span>4 种</span></li></ul>`},
+{ch:0,a2:DEMO,pair:2,show:['line','c1','c2'],nopts:true,title:'换个胖椭圆，个数会变吗？',html:`
+  <p>不会。${M('2026')} 和 ${M('6')} 都大于 3，而<b>只要 ${M(a2t+' &gt; 3')}，个数就相同</b>。下面证明。</p>
+  <p>第三个点只能在<span class="kline">中垂线</span>或<span class="kc1">两个</span><span class="kc2">圆</span>上。把 ${M('<i>a</i>')} 当字母，与椭圆联立，有三种情形一眼可定：</p>
+  <ul><li>选长轴两端：交点都是椭圆顶点，${M('0')} 个。</li>
+  <li>一长一短，圆心在长轴端点：除椭圆顶点外，另一个解 ${M('|<i>x</i>| = '+F('2<i>a</i><sup>3</sup>',a2t+' − 1')+' &gt; <i>a</i>')}，不在椭圆上，${M('0')} 个。</li>
+  <li>一长一短，中垂线：过椭圆内部的中点，总有 ${M('2')} 个交点。它与 ${M('<i>y</i>')} 轴交于 ${M('|<i>y</i>| = '+F(a2t+' − 1','2')+' &gt; 1')}，与 ${M('<i>x</i>')} 轴交于 ${M('|<i>x</i>| = '+F(a2t+' − 1','2<i>a</i>')+' &lt; <i>a</i>')}，都不是顶点。</li></ul>`},
+{ch:0,a2:DEMO,mode:'proof',title:'剩下两种，看两个分数'},
+{ch:1,a2:DEMO,mode:'explore',title:'移动 P，找等腰三角形'},
+{ch:2,a2:DEMO,pair:2,show:['line','c1','c2'],nopts:true,title:'用“两圆一线”，一个都不漏',html:`
+  <p>已知 ${M('<i>X</i>、<i>Y</i>')} 两点，要让△${M('<i>XYP</i>')} 等腰，${M('<i>XY</i>')} 要么作底边，要么作腰：</p>
+  <ul><li>作底边，<span class="kline">一线</span>：${M('<i>PX</i> = <i>PY</i>')}，${M('<i>P</i>')} 在 ${M('<i>XY</i>')} 的中垂线上</li>
+  <li>作腰，<span class="kc1">一圆</span>：${M('<i>XP</i> = <i>XY</i>')}，${M('<i>P</i>')} 在以 ${M('<i>X</i>')} 为圆心的圆上</li>
+  <li>作腰，<span class="kc2">一圆</span>：${M('<i>YP</i> = <i>YX</i>')}，${M('<i>P</i>')} 在以 ${M('<i>Y</i>')} 为圆心的圆上</li></ul>
+  <p>它们与椭圆的交点就是全部候选点，再划掉是椭圆顶点的，剩下的就是答案。</p>`},
+{ch:2,a2:DEMO,pair:0,show:['line'],title:'长轴两端作底边',html:`
+  <p>${M(pn('A1')+pn('A2'))} 的<span class="kline">中垂线</span>就是 ${M('<i>y</i>')} 轴，它与椭圆交于 ${M(pn('B1')+'、'+pn('B2'))}。</p>
+  <p>这两个点都是椭圆的顶点，三个点就全是顶点了，不合题意，<b>舍去</b>。</p>`},
+{ch:2,a2:DEMO,pair:0,show:['c1','c2'],title:'长轴两端作腰',html:`
+  <p>两个圆的半径都是 ${M('2<i>a</i>')}。椭圆上离 ${M(pn('A1'))} 最远的点就是 ${M(pn('A2'))}，距离正好是 ${M('2<i>a</i>')}。</p>
+  <p>所以<span class="kc1">以 ${M(pn('A1'))} 为圆心的圆</span>只碰到 ${M(pn('A2'))}，<span class="kc2">另一个圆</span>对称，都没有新的点。</p>${tally('0','长轴两端，没有符合的三角形')}`},
+{ch:2,a2:DEMO,pair:1,show:['line'],title:'短轴两端作底边',html:`
+  <p>${M(pn('B1')+pn('B2'))} 的<span class="kline">中垂线</span>是 ${M('<i>x</i>')} 轴，交点 ${M(pn('A1')+'、'+pn('A2'))} 又都是椭圆的顶点，<b>舍去</b>。</p>`},
+{ch:2,a2:DEMO,pair:1,show:['c1','c2'],title:'短轴两端作腰',html:`
+  <p><span class="kc1">以 ${M(pn('B1'))} 为圆心</span>，令 ${M(pn('B1')+'<i>P</i> = '+pn('B1')+pn('B2')+' = 2')}：</p>
+  <span class="eq">${M('2026(1 − '+y2+') + (<i>y</i> + 1)<sup>2</sup> = 4')}</span>
+  <p>解得 ${M('<i>y</i> = 1')}（就是 ${M(pn('B2'))}，舍去），或 ${M('<i>y</i> = −'+F('2023','2025'))}，对应左右 2 个点。</p>
+  <p><span class="kc2">以 ${M(pn('B2'))} 为圆心</span>上下对称，也是 2 个。</p>${tally('2 + 2 = 4','短轴两端，共 4 个')}`},
+{ch:2,a2:DEMO,pair:2,show:['line'],title:'一长一短作底边',html:`
+  <p>四种选法互相对称，只看 ${M(pn('A2')+pn('B2'))}。它作底边时，${M('<i>P</i>')} 在<span class="kline">中垂线</span>上：</p>
+  <span class="eq">${M('<i>y</i> = <i>ax</i> − '+F('2025','2'))}</span>
+  <p>中垂线过 ${M(pn('A2')+pn('B2'))} 的中点，中点在椭圆内部，所以一定有 2 个交点，而且都不是椭圆顶点。</p>${tally('2','顶角在 '+M('<i>P</i>'))}`},
+{ch:2,a2:DEMO,pair:2,show:['c1'],title:'一长一短作腰：顶角在 A₂',html:`
+  <p>令 ${M(pn('A2')+'<i>P</i> = '+pn('A2')+pn('B2'))}，与椭圆联立得</p>
+  <span class="eq">${M('<i>x</i> = 0　或　<i>x</i> = '+F('2<i>a</i><sup>3</sup>',a2t+' − 1')+' &gt; <i>a</i>')}</span>
+  <p>第二个超出椭圆范围。第一个对应 ${M(pn('B1')+'、'+pn('B2'))}，都是椭圆的顶点，<b>舍去</b>。</p>${tally('0','这个圆没有贡献')}`},
+{ch:2,a2:DEMO,pair:2,show:['c2'],title:'一长一短作腰：顶角在 B₂',html:`
+  <p>令 ${M(pn('B2')+'<i>P</i> = '+pn('B2')+pn('A2'))}，与椭圆联立得</p>
+  <span class="eq">${M('<i>y</i> = 0　或　<i>y</i> = −'+F('2','2025'))}</span>
+  <p>${M('<i>y</i> = 0')} 是 ${M(pn('A1')+'、'+pn('A2'))}，舍去。另一个值对应左右 2 个点，它们紧挨着长轴端点，很容易漏掉。</p>
+  ${tally('2 + 0 + 2 = 4','作底边 2 个，作腰 0 + 2 个')}<p style="margin-top:.6rem">4 种选法，共 ${M('4 × 4 = 16')} 个。</p>`},
+{ch:3,a2:DEMO,mode:'chart',title:'一张图看全 20 个'},
+{ch:3,a2:DEMO,mode:'wall',title:'逐个放大看'},
+{ch:4,a2:DEMO,mode:'slider',title:'要是 a² 不超过 3 呢？'},
+{ch:4,a2:4,hyp:true,title:'把椭圆换成双曲线',html:`
+  <div class="quote">等腰三角形<b>有且仅有两个顶点</b>取自双曲线 ${M(F(x2,'2026')+' − '+y2+' = 1')} 的实轴、虚轴的四个端点，第三个顶点在双曲线上，这样的三角形共有多少个？</div>
+  <p>注意：虚轴端点 ${M(pn('B1')+'、'+pn('B2'))} <b>不在双曲线上</b>，所以题目不能照抄“三个顶点均在曲线上”。</p>
+  <p class="hint">图中用 ${M(a2t+' = 4')} 演示，计算仍用 2026。</p>`},
+{ch:4,a2:4,hyp:true,pair:0,show:['c1','c2'],title:'实轴两端：4 个',html:`
+  <p>作底边：中垂线是 ${M('<i>y</i>')} 轴，与双曲线不相交，${M('0')} 个。</p>
+  <p>作腰：<span class="kc1">以 ${M(pn('A1'))} 为圆心、${M('2<i>a</i>')} 为半径</span>，联立得 ${M('<i>x</i> = <i>a</i>')}（就是 ${M(pn('A2'))}），或</p>
+  <span class="eq">${M('<i>x</i> = −'+F('<i>a</i>(3'+a2t+' + 1)',a2t+' + 1')+' &lt; −<i>a</i>')}</span>
+  <p>在左支上，对应上下 2 个点。<span class="kc2">以 ${M(pn('A2'))} 为圆心</span>对称，也是 2 个。</p>${tally('2 + 2 = 4','个')}`},
+{ch:4,a2:4,hyp:true,sub:true,pair:2,show:['line'],title:'一实一虚：每组 4 个'},
+{ch:4,a2:4,hyp:true,pair:1,show:['line','c1','c2'],title:'虚轴两端：0 个',html:`
+  <p>作底边：<span class="kline">中垂线</span>是 ${M('<i>x</i>')} 轴，交点 ${M(pn('A1')+'、'+pn('A2'))} 也是端点，舍去。</p>
+  <p>作腰：两个圆半径只有 2，而双曲线上的点都满足 ${M('|<i>x</i>| ≥ <i>a</i> ≈ 45')}，碰不到。</p>
+  ${tally('4 + 16 + 0 = 20','个，和椭圆一样')}
+  <p style="margin-top:.8rem">如果坚持“三个顶点都在双曲线上”，虚轴端点就不能选，只剩实轴两端的 <b>4 个</b>。</p>`},
+];
+
+/* ---------- 状态 ---------- */
+let cur=0,a2=2026,raf=0,sel=null,theta=2,found=new Set(),wallSel=0,prevKeys=new Set(),mraf=0,lastPts=null,wantMorph=false;
+const S={};
+const X=x=>S.cx+x*S.s, Y=y=>S.cy-y*S.s;
+/* 取景：装得下椭圆和这一步要画的整个圆 */
+let vk=1,vfrom=null;
+function frame(st){
+  const a=Math.max(Math.sqrt(a2),2.45),hx=st.hyp?6.6:a*1.04+.62,hy=st.hyp?4.4:1.75,b=[-hx,hx,-hy,hy],E=st.mode==='explore'?EXP[ex]:null;
+  if(!st.hyp&&(E||st.pair!=null)){
+    const V=verts(st.a2),[x,y]=PAIRS[E?E.p:st.pair].map(k=>V[k]),R=Math.hypot(x[0]-y[0],x[1]-y[1])+.12;
+    (E?E.done:st.show).forEach(c=>{if(c==='line')return;const o=c==='c1'?x:y;
+      b[0]=Math.min(b[0],o[0]-R);b[1]=Math.max(b[1],o[0]+R);b[2]=Math.min(b[2],o[1]-R);b[3]=Math.max(b[3],o[1]+R)});
+  }
+  return{s:Math.min(S.w/(b[1]-b[0]),S.h/(b[3]-b[2])),mx:(b[0]+b[1])/2,my:(b[2]+b[3])/2};
+}
+function layout(){
+  const r=$('#stage').getBoundingClientRect();S.rw=r.width;S.rh=r.height;S.k=Math.max(1,Math.min(r.width/1040,r.height/580));S.w=r.width/S.k;S.h=r.height/S.k;
+  const t=frame(STEPS[cur]),k=raf?vk:1,f=vfrom||t;
+  S.s=f.s*(t.s/f.s)**k;S.mx=f.mx+(t.mx-f.mx)*k;S.my=f.my+(t.my-f.my)*k;
+  S.cx=S.w/2-S.mx*S.s;S.cy=S.h/2+S.my*S.s;
+  svg.setAttribute('viewBox',`0 0 ${S.w} ${S.h}`);
+}
+/* ---------- 绘图小工具 ---------- */
+const ln=(p,q,c)=>`<line class="${c}" x1="${X(p[0])}" y1="${Y(p[1])}" x2="${X(q[0])}" y2="${Y(q[1])}"/>`;
+const dot=(p,c,r=7)=>`<circle class="pt ${c}" cx="${X(p[0])}" cy="${Y(p[1])}" r="${r}"/>`;
+const cross=(p,c='')=>{const x=X(p[0]),y=Y(p[1]),d=8;return`<g class="${c}"><circle class="xbg" cx="${x}" cy="${y}" r="15"/><path class="x" d="M${x-d} ${y-d}L${x+d} ${y+d}M${x-d} ${y+d}L${x+d} ${y-d}"/></g>`};
+function label(p,t,dx,dy,cls=''){const [c,n]=[t[0],t[1]||''];return`<text class="lab ${cls}" text-anchor="middle" x="${X(p[0])+dx}" y="${Y(p[1])+dy}">${c}${n?`<tspan dy="5">${n}</tspan>`:''}</text>`}
+function vertexLabels(V){return label(V.A1,'A1',-26,-16)+label(V.A2,'A2',26,-16)+label(V.B1,'B1',28,32)+label(V.B2,'B2',28,-17)}
+function triShape(c,faint){
+  const V=verts(a2),[x,y]=PAIRS[c.p].map(k=>V[k]),pts=[x,y,c.P];
+  let s=`<polygon class="tri ${faint?'faint':'main'}" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
+  if(faint)return s;
+  const [ap,u,v]=c.con==='line'?[c.P,x,y]:c.con==='c1'?[x,y,c.P]:[y,x,c.P];
+  for(const q of [u,v]){const mx=(X(ap[0])+X(q[0]))/2,my=(Y(ap[1])+Y(q[1]))/2,dx=X(q[0])-X(ap[0]),dy=Y(q[1])-Y(ap[1]),l=Math.hypot(dx,dy)||1,nx=-dy/l*8,ny=dx/l*8;
+    s+=`<line class="tick" x1="${mx-nx}" y1="${my-ny}" x2="${mx+nx}" y2="${my+ny}"/>`}
+  return s;
+}
+function construct(p,con,cls){
+  const V=verts(a2),[x,y]=PAIRS[p].map(k=>V[k]);
+  if(con==='line'){const mx=(x[0]+y[0])/2,my=(x[1]+y[1])/2,dx=-(y[1]-x[1]),dy=y[0]-x[0],l=Math.hypot(dx,dy),k=(S.w+S.h)/S.s;
+    return`<line pathLength="1" class="con line ${cls}" x1="${X(mx-dx/l*k)}" y1="${Y(my-dy/l*k)}" x2="${X(mx+dx/l*k)}" y2="${Y(my+dy/l*k)}"/>`}
+  const c=con==='c1'?x:y,r=Math.hypot(x[0]-y[0],x[1]-y[1]);
+  // 圆规：从另一个已知点出发画一整圈，半径跟着转
+  const cx=X(c[0]),cy=Y(c[1]),R=r*S.s,t=armAngle(p,con)*180/Math.PI;
+  return`<circle pathLength="1" class="con ${con} ${cls}" cx="${cx}" cy="${cy}" r="${R}" transform="rotate(${t} ${cx} ${cy})"/>`
+    +(cls?`<g class="arm ${con}" style="transform-origin:${cx}px ${cy}px;--t:${t}deg"><line x1="${cx}" y1="${cy}" x2="${cx+R}" y2="${cy}"/><circle cx="${cx+R}" cy="${cy}" r="5"/></g>`:'');
+}
+const DUR=1.1;document.documentElement.style.setProperty('--dur',DUR+'s');
+function armAngle(p,con){const V=verts(a2),[x,y]=PAIRS[p].map(k=>V[k]),[c,o]=con==='c1'?[x,y]:[y,x];return Math.atan2(c[1]-o[1],o[0]-c[0])}
+/* 圆规扫到某点的时刻 */
+function when(p,c){
+  if(c.con==='line')return DUR*.45;
+  const V=verts(a2),k=PAIRS[p].map(q=>V[q]),o=c.con==='c1'?k[0]:k[1],T=2*Math.PI;
+  return((Math.atan2(o[1]-c.P[1],c.P[0]-o[0])-armAngle(p,c.con))%T+T)%T/T*DUR;
+}
+const outLabel=(P,t)=>{const l=Math.hypot(P[0],P[1]*2)||1;return label(P,t,P[0]/l*26,-P[1]*2/l*24+7,'lp')};
+
+/* ---------- 分类总览：每张小图里的两个三角形是“二选一” ---------- */
+const GROUPS=[
+ {h:'① AB 作底边，P 在中垂线上：4 组 × 2 个 = 8 个',s:'① PA = PB',cells:[2,4,3,5].map(p=>({p,con:'line'}))},
+ {h:'② AB 作腰，顶角在短轴端点 B：4 组 × 2 个 = 8 个',s:'② BA = BP',cells:[2,4,3,5].map(p=>({p,con:'c2'}))},
+ {h:'③ 短轴两端：2 + 2 = 4 个，长轴两端：0 个',s:'③ 同一条轴',cells:[{p:1,con:'c2'},{p:1,con:'c1'},{p:0,con:'line'},{sum:1}]}];
+const ordered=v=>GROUPS.flatMap(g=>g.cells).filter(c=>!c.sum).flatMap(c=>candidates(c.p,v).filter(t=>t.ok&&t.con===c.con));
+let grp=0;
+const sub=(t,f)=>t.replace(/([AB])([12])/g,(_,c,n)=>`<tspan font-style="italic" font-family="Cambria Math,Cambria,serif">${c}</tspan><tspan dy="${f*.22}" font-size="${f*.7}">${n}</tspan><tspan dy="${-f*.22}" font-size="1">\u200b</tspan>`);
+function cell(c,x,y,w,h,f){                              // f：小标题字号
+  const V=verts(DEMO),a=Math.sqrt(DEMO),k=Math.min(w*(f<10?.31:.345)/a,(h-f*4.6)/2),cx=x+w/2,cy=y+f*2.6+k+(h-f*4.6-2*k)*.3;
+  const q=P=>[cx+P[0]*k,cy-P[1]*k],T=(t,X,Y,cl,z)=>`<text class="${cl}" x="${X}" y="${Y}" font-size="${z}" text-anchor="middle">${t}</text>`;
+  if(c.sum)return T('合计',cx,cy-f*1.6,'h',f*1.15)+T('8 + 8 + 4',cx,cy+f*.7,'sum',f*1.8)+T('= 20',cx,cy+f*3.1,'sum',f*2.2);
+  const two=PAIRS[c.p],ts=candidates(c.p,DEMO).filter(t=>t.ok&&t.con===c.con),apex=c.con==='c1'?two[0]:two[1];
+  const name=c.p===0?'A1、A2：0 个':c.p===1?`顶角在 ${apex}：2 个`:`${two[0]}、${two[1]}：2 个`;
+  let o=T(sub(name,f),cx,y+f*1.3,'ct',f)+`<ellipse class="cel" cx="${cx}" cy="${cy}" rx="${a*k}" ry="${k}"/>`;
+  const [u,v]=two.map(n=>q(V[n]));
+  ts.forEach((t,i)=>{o+=`<polygon class="t${i+1}" points="${[u,v,q(t.P)].map(z=>z.join(',')).join(' ')}"/>`});
+  o+=`<line class="base" x1="${u[0]}" y1="${u[1]}" x2="${v[0]}" y2="${v[1]}"/>`;
+  ts.forEach((t,i)=>{const z=q(t.P);o+=`<circle class="p${i+1}" cx="${z[0]}" cy="${z[1]}" r="${f*.36}"/>`});
+  const d=f*.36;
+  if(c.p<2)PAIRS[1-c.p].forEach(n=>{const z=q(V[n]);o+=`<path class="xx" d="M${z[0]-d} ${z[1]-d}L${z[0]+d} ${z[1]+d}M${z[0]-d} ${z[1]+d}L${z[0]+d} ${z[1]-d}"/>`});
+  two.forEach(n=>{const z=q(V[n]),L=n[0]==='A';o+=`<circle class="pt v" style="stroke-width:1.5" cx="${z[0]}" cy="${z[1]}" r="${f*.36}"/>`
+    +T(sub(n,f),z[0]+(L?(n==='A1'?-1:1)*f*.9:f*1.1),z[1]+(L?-f*.6:n==='B2'?-f*.5:f*1.25),'vl',f)});
+  const i=ts.length?ordered(DEMO).findIndex(t=>t.P[0]===ts[0].P[0]&&t.P[1]===ts[0].P[1]&&t.p===c.p&&t.con===c.con):-1;
+  return i<0?o:`<g class="cellg">${o}<rect class="hit" data-cell="${i}" x="${x}" y="${y}" width="${w}" height="${h}"/></g>`;
+}
+function chart(anim){
+  const small=S.w<600,top=small?6:46,hf=small?13:19,m=small?4:14;let o='';
+  const wrap=(h,i)=>anim?`<g class="late" style="animation-delay:${i*.35}s">${h}</g>`:h;
+  const head=(g,y)=>small?'':`<text class="h" x="${m+10}" y="${y+hf}" font-size="${hf}">${g.h}</text>`,hh=small?0:hf*1.7;
+  if(!grp){const H=(S.h-top)/3,W=(S.w-2*m)/4;
+    GROUPS.forEach((g,r)=>o+=wrap(head(g,top+r*H)+g.cells.map((c,i)=>cell(c,m+i*W,top+r*H+hh,W,H-hh,small?9:15)).join(''),r))}
+  else{const g=GROUPS[grp-1],H=(S.h-top-hh)/2,W=(S.w-2*m)/2;
+    o=head(g,top)+g.cells.map((c,i)=>wrap(cell(c,m+(i%2)*W,top+hh+(i>>1)*H,W,H,small?12:22),anim?i*.4:0)).join('')}
+  return o;
+}
+function chartText(){
+  const A=M('<i>A</i>'),B=M('<i>B</i>'),P=M('<i>P</i>');
+  $('#ct').innerHTML=[
+   `<ul class="kinds"><li><span>① ${M('<i>AB</i>')} 作底边</span><span>4 × 2 = 8</span></li><li><span>② ${M('<i>AB</i>')} 作腰</span><span>4 × 2 = 8</span></li><li><span>③ 短轴两端</span><span>2 + 2 = 4</span></li><li><span>　 长轴两端</span><span>0</span></li></ul>
+    <p class="hint" style="margin-top:.7rem">${A} 是长轴端点，${B} 是短轴端点。只有等边三角形才会被数两次，这里没有等边，所以不重复。</p>`,
+   `<p>选一个长轴端点 ${A} 和一个短轴端点 ${B}，共 4 组。每组的中垂线与椭圆交于 2 个点，都有效。</p>${tally('4 × 2 = 8','个')}`,
+   `<p>还是这 4 组，换成顶角在 ${B}。以 ${B} 为圆心、${M('<i>BA</i>')} 为半径画圆，每组得到 2 个新点，一个紧挨着 ${A}，一个在对面。</p><p>顶角在 ${A} 时没有新点，所以不出现在图里。</p>${tally('4 × 2 = 8','个')}`,
+   `<p>选短轴两端，顶角在上、下端点各有 2 个。选长轴两端，一个也没有。</p><p>叉号是被舍去的点：取了它，三个点就全是椭圆的顶点。</p>${tally('2 + 2 + 0 = 4','个')}`][grp];
+}
+const cand=st=>st.hyp?hcand:candidates;
+/* 双曲线两支；X、Y 为坐标变换，ym 为画到的 |y| */
+function hypPath(X,Y,ym,cls){
+  const a=2,n=60;return[-1,1].map(d=>`<path class="${cls}" d="M${Array.from({length:n+1},(_,i)=>{const y=-ym+2*ym*i/n;return X(d*a*Math.sqrt(1+y*y)).toFixed(1)+' '+Y(y).toFixed(1)}).join('L')}"/>`).join('');
+}
+/* ---------- 主渲染 ---------- */
+function draw(anim){
+  layout();const st=STEPS[cur],V=verts(a2),a=Math.sqrt(a2),busy=raf!==0;let s='';
+  badge(st);
+  if(!busy&&st.mode==='chart'){cancelAnimationFrame(mraf);svg.classList.remove('morph','drag');svg.innerHTML=chart(anim);lastPts=null;prevKeys=new Set();return}
+  const g=S.s>30?1:5,nx=Math.ceil((S.w/2/S.s+Math.abs(S.mx))/g),ny=Math.ceil((S.h/2/S.s+Math.abs(S.my))/g);
+  for(let i=-nx;i<=nx;i++)s+=`<line class="gl" x1="${X(i*g)}" x2="${X(i*g)}" y1="0" y2="${S.h}"/>`;
+  for(let i=-ny;i<=ny;i++)s+=`<line class="gl" y1="${Y(i*g)}" y2="${Y(i*g)}" x1="0" x2="${S.w}"/>`;
+  s+=`<line class="ax" x1="0" x2="${S.w}" y1="${S.cy}" y2="${S.cy}"/><line class="ax" y1="0" y2="${S.h}" x1="${S.cx}" x2="${S.cx}"/>`;
+  if(!st.hyp)s=s.replace(/^/,`<ellipse class="body" cx="${S.cx}" cy="${S.cy}" rx="${a*S.s}" ry="${S.s}"/>`);
+  if(st.hyp)s+=hypPath(X,Y,S.h/S.s/2+.2,'el');
+  else s+=`<ellipse class="el${st.mode==='explore'?' dim':''}" cx="${S.cx}" cy="${S.cy}" rx="${a*S.s}" ry="${S.s}"/>`;
+  const keys=new Set();let labels=st.hyp?label(V.A1,'A1',28,30)+label(V.A2,'A2',-28,30)+label(V.B1,'B1',28,32)+label(V.B2,'B2',28,-17):S.s>30?vertexLabels(V):label(V.A1,'A1',4,-16)+label(V.A2,'A2',-4,-16)+label(V.B2,'B2',22,-16)+label(V.B1,'B1',22,30);
+  let vs=Object.entries(V).map(([k,p])=>dot(p,st.hyp&&k[0]==='B'?'hv':'v')).join('');
+
+  if(!busy&&st.pairs){PAIRS.forEach(([p,q])=>s+=ln(V[p],V[q],'seg0'))}
+  if(!busy&&st.pair!=null){
+    const [p,q]=PAIRS[st.pair],cs=cand(st)(st.pair,a2).filter(c=>st.show.includes(c.con));
+    const oks=cs.filter(c=>c.ok);
+    if(!st.nopts){const t=oks[sel]||oks.filter(c=>c.con===st.show.at(-1))[0];
+      const fresh=anim&&st.show.some(c=>!prevKeys.has(st.pair+c)),wrap=h=>fresh?`<g class="late" style="animation-delay:${DUR}s">${h}</g>`:h;
+      if(t){s+=wrap(triShape(t));labels+=wrap(outLabel(t.P,'P'))}}
+    st.show.forEach(c=>{const k=st.pair+c;keys.add(k);s+=construct(st.pair,c,anim&&!prevKeys.has(k)?'new':'')});
+    s+=ln(V[p],V[q],'seg0');
+    if(!st.nopts){
+      const pop=c=>anim&&!prevKeys.has(st.pair+c.con)?`pop" style="animation-delay:${when(st.pair,c).toFixed(2)}s`:'';
+      const seen=new Set([p,q]);                       // 已知两点本身不打叉
+      cs.filter(c=>!c.ok).forEach(c=>{if(!seen.has(c.v)){seen.add(c.v);vs+=cross(c.P,pop(c))}});
+      oks.forEach((c,i)=>vs+=`<g class="${pop(c)}">${dot(c.P,c.con,9)}<circle class="hit" data-i="${i}" cx="${X(c.P[0])}" cy="${Y(c.P[1])}" r="20"/></g>`);
+    }
+  }
+  if(!busy&&st.mode==='explore'){
+    const E=EXP[ex],e=exploreState(),[p,q]=PAIRS[E.p],arc=[];
+    for(let i=0;i<=90;i++){const z=pt((E.lo+i*2)*Math.PI/180);arc.push(X(z[0])+' '+Y(z[1]))}
+    s+=`<path class="el" d="M${arc.join('L')}"/>`;
+    const T=targets(ex);if(T.length&&T.every((_,i)=>found.has(ex+'-'+i)))E.done.forEach(c=>s+=construct(E.p,c,''));
+    if(e.hit)s+=triShape(e.hit);else s+=`<polygon class="tri no" points="${[V[p],V[q],e.P].map(z=>X(z[0])+','+Y(z[1])).join(' ')}"/>`;
+    T.forEach((c,i)=>{if(found.has(ex+'-'+i)){vs+=dot(c.P,'found',7);if(E.sym)vs+=dot([-c.P[0],c.P[1]],'found',7)}});
+    vs+=`<circle class="halo" cx="${X(e.P[0])}" cy="${Y(e.P[1])}" r="26"/><circle class="handle" id="P" tabindex="0" role="slider" aria-label="点 P，用左右方向键移动" aria-valuenow="${Math.round(pval())}" cx="${X(e.P[0])}" cy="${Y(e.P[1])}" r="13"/>`;
+    labels+=outLabel([e.P[0]*1.04,e.P[1]*1.04],'P');
+  }
+  if(!busy&&st.mode==='proof'){
+    [[1,'c1'],[1,'c2'],[2,'c2'],[4,'c2']].forEach(([p,con])=>{
+      const c=p===1?'c1':'c2',ps=candidates(p,a2).filter(t=>t.ok&&t.con===con).map(t=>t.P);
+      s+=ln(ps[0],ps[1],'chord '+c);ps.forEach(P=>vs+=dot(P,c,S.s>30?9:5));
+    });
+  }
+  if(!busy&&(st.mode==='wall'||st.mode==='slider')){
+    const T=triangles(a2);
+    if(st.mode==='slider')T.forEach(t=>s+=triShape(t,true));
+    else{const t=ordered(a2)[wallSel];s+=triShape(t);labels+=S.s>30?outLabel(t.P,'P'):''}
+    T.forEach(t=>vs+=dot(t.P,t.con,S.s>30?6:4));
+  }
+  cancelAnimationFrame(mraf);svg.classList.remove('morph');
+  const hadFocus=document.activeElement&&document.activeElement.id==='P';
+  svg.innerHTML=s+vs+labels;
+  if(hadFocus&&$('#P'))$('#P').focus();
+  const poly=svg.querySelector('.tri.main'),to=poly&&poly.getAttribute('points').split(/[ ,]/).map(Number);
+  if(poly&&wantMorph&&lastPts&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    const from=lastPts,t0=performance.now();svg.classList.add('morph');
+    const f=n=>{const k=Math.max(0,Math.min(1,(n-t0)/420)),e=1-(1-k)**3;
+      poly.setAttribute('points',to.map((v,i)=>from[i]+(v-from[i])*e).join(' '));
+      if(k<1)mraf=requestAnimationFrame(f);else svg.classList.remove('morph')};
+    f(t0);
+  }
+  lastPts=to;wantMorph=false;
+  svg.classList.toggle('drag',st.mode==='explore');
+  if(!busy)prevKeys=keys;
+}
+function badge(st){
+  $('#badge').hidden=st.mode==='chart'&&S.w<600&&!raf;
+  const v=a2>100?Math.round(a2):+a2.toFixed(2);
+  $('#badge').innerHTML=M(a2t+' = '+v)+(v===2026?'，真实比例':st.mode==='slider'||st.mode==='proof'?'':'，演示用');
+}
+function tween(to,done){
+  cancelAnimationFrame(raf);raf=0;
+  const f0=S.s?{s:S.s,mx:S.mx,my:S.my}:null,t1=f0&&frame(STEPS[cur]);
+  const moved=f0&&(Math.abs(t1.s/f0.s-1)>.01||Math.hypot(t1.mx-f0.mx,t1.my-f0.my)>.01);
+  vfrom=f0;vk=0;
+  if((Math.abs(to-a2)<1e-9&&!moved)||matchMedia('(prefers-reduced-motion:reduce)').matches||document.hidden){a2=to;done();return}
+  const f=Math.log(a2),t=Math.log(to),t0=performance.now(),D=Math.abs(t-f)>2?1300:350;
+  const tick=n=>{const k=Math.min(1,(n-t0)/D),e=k<.5?4*k*k*k:1-(-2*k+2)**3/2;
+    if(k<1){vk=e;a2=Math.exp(f+(t-f)*e);raf=requestAnimationFrame(tick);draw(false)}else{a2=to;raf=0;done()}};
+  raf=requestAnimationFrame(tick);
+}
+
+/* ---------- 试一试：每种情况都只拖半圈 ---------- */
+const AB=pn('A2')+pn('B2');
+const EXP=[
+ {n:'长轴两端',p:0,cons:['line','c1','c2'],lo:0,flip:true,done:[],tip:'图形上下对称，只拖上半边就够。这一类怎么也找不到，想想为什么？'},
+ {n:'短轴两端',p:1,cons:['line','c1','c2'],lo:-90,sym:true,done:['c1','c2'],tip:'图形左右对称，只拖右半边。右边找到 1 个，左边就对应 1 个。'},
+ {n:'一长一短',k:'作底边',p:2,cons:['line'],lo:-90,done:['line'],tip:`${M(AB)} 作底边，要 ${M(pn('A2')+'<i>P</i> = '+pn('B2')+'<i>P</i>')}。符合的点都在右半边，只拖这一半。`},
+ {n:'一长一短',k:'作腰',p:2,cons:['c1','c2'],lo:180,done:['c2'],tip:`${M(AB)} 作腰，要有一条边和它相等。符合的点都在下半边，只拖这一半。`}];
+let ex=0;
+const pt=t=>[Math.sqrt(a2)*Math.cos(t),Math.sin(t)];
+const targets=i=>candidates(EXP[i].p,DEMO).filter(c=>c.ok&&EXP[i].cons.includes(c.con)&&(!EXP[i].sym||c.P[0]>0));
+/* 滑块 0–180 与角度互换，超出这半圈就停在端点 */
+const setP=v=>{const E=EXP[ex];v=Math.max(0,Math.min(180,v));theta=(E.flip?E.lo+180-v:E.lo+v)*Math.PI/180};
+const pval=()=>{const E=EXP[ex],d=theta*180/Math.PI-E.lo;return E.flip?180-d:d};
+function exploreState(){
+  const V=verts(a2),E=EXP[ex];let P=pt(theta),hit=null,vert=null,other=false;
+  const near=(q,r)=>Math.hypot(q[0]-P[0],q[1]-P[1])*S.s<r,v=Object.keys(V).find(k=>near(V[k],9));
+  if(v){vert=v;P=V[v]}
+  else{
+    const T=targets(ex),i=T.findIndex(c=>near(c.P,9));
+    if(i>=0){hit=T[i];P=hit.P;found.add(ex+'-'+i)}
+    else{const o=candidates(E.p,a2).find(c=>c.ok&&!E.cons.includes(c.con)&&near(c.P,9));if(o){hit=o;P=o.P;other=true}}
+  }
+  return{P,hit,vert,other};
+}
+function explorePanel(){
+  const E=EXP[ex],[x,y]=PAIRS[E.p],V=verts(a2),e=exploreState(),d=(u,v)=>Math.hypot(u[0]-v[0],u[1]-v[1]);
+  const L=[[pn(x)+pn(y),d(V[x],V[y])],[pn(x)+'<i>P</i>',d(V[x],e.P)],[pn(y)+'<i>P</i>',d(V[y],e.P)]];
+  const eq=e.hit?{line:[1,2],c1:[0,1],c2:[0,2]}[e.hit.con]:[];
+  $('#bars').innerHTML=L.map(([t,l],i)=>`<div class="${eq.includes(i)?'eqs':''}">${M(t)}<u style="width:${l/5*100}%"></u><em>${l.toFixed(2)}</em></div>`).join('');
+  const say=$('#say');say.className='say'+(e.hit&&!e.other?' good':'');
+  say.innerHTML=e.other?`这也是等腰三角形，但属于“${ex===2?'作腰':'作底边'}”，换到那一种再找。`
+    :e.hit?`<b>找到了！</b>有两条边相等，而且 ${M('<i>P</i>')} 不是椭圆的顶点。`
+    :e.vert?(e.vert===x||e.vert===y?`${M('<i>P</i>')} 与已选的顶点重合，构不成三角形。`:`${M('<i>P</i>')} 落在椭圆顶点 ${M(pn(e.vert))} 上，三个点都是顶点，不合题意。`)
+    :`还没有符合要求的等边，继续移动。`;
+  const n=[...found].filter(k=>k[0]==ex).length,all=targets(ex).length;
+  $('#cnt').textContent=E.sym&&n?`${n} × 2 = ${n*2}`:n;
+  $('#tip').innerHTML=all&&n===all?`这一种找全了，${{1:'它们在以短轴端点为圆心的圆上',2:'两个点都在中垂线上',3:`两个点都在以 ${M(pn('B2'))} 为圆心的圆上`}[ex]}。`:E.tip;
+}
+function movePointer(ev){
+  const r=svg.getBoundingClientRect(),x=((ev.clientX-r.left)/S.k-S.cx)/S.s/Math.sqrt(a2),y=-((ev.clientY-r.top)/S.k-S.cy)/S.s,E=EXP[ex];
+  let d=Math.atan2(y,x)*180/Math.PI-E.lo;d=((d+90)%360+360)%360-90;   // 半圈之外归到较近的端点
+  setP(E.flip?180-d:d);draw(false);explorePanel();syncP();
+}
+svg.addEventListener('pointerdown',ev=>{
+  if(raf)return;
+  if(STEPS[cur].mode==='explore'){ev.preventDefault();svg.setPointerCapture(ev.pointerId);movePointer(ev);return}
+  const c=ev.target.dataset&&ev.target.dataset.cell;if(c!=null){wallSel=+c;go(cur+1);return}
+  const i=ev.target.dataset&&ev.target.dataset.i;if(i!=null)pickTri(+i)
+});
+svg.addEventListener('pointermove',ev=>{if(STEPS[cur].mode==='explore'&&!raf&&svg.hasPointerCapture(ev.pointerId))movePointer(ev)});
+svg.addEventListener('keydown',ev=>{
+  if(ev.target.id!=='P'||!/^Arrow/.test(ev.key))return;
+  ev.preventDefault();ev.stopPropagation();
+  setP(pval()+(ev.key==='ArrowRight'||ev.key==='ArrowUp'?1:-1));draw(false);explorePanel();syncP();
+});
+
+/* ---------- 汇总墙 ---------- */
+function thumb(t,hyp){
+  if(hyp){const V=verts(4),f=x=>50+x*7.4,g=y=>26-y*7.4;
+    return`<svg viewBox="0 0 100 52" aria-hidden="true"><polygon points="${[...PAIRS[t.p].map(v=>V[v]),t.P].map(q=>f(q[0])+','+g(q[1])).join(' ')}"/>${hypPath(f,g,3.1,'')}</svg>`}
+  const W=100,H=52,k=19,V=verts(DEMO),pts=[...PAIRS[t.p].map(v=>V[v]),t.P].map(q=>`${W/2+q[0]*k},${H/2-q[1]*k}`).join(' ');
+  return`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${pts}" /><ellipse cx="50" cy="26" rx="${Math.sqrt(DEMO)*k}" ry="${k}"/></svg>`;
+}
+const thumbBtn=(t,attr,on,n,hyp)=>`<button class="thumb" ${attr} aria-pressed="${on}" aria-label="第 ${n} 个三角形">${thumb(t,hyp)}</button>`;
+function wallText(){
+  const t=ordered(DEMO)[wallSel],[x,y]=PAIRS[t.p],ap=t.con==='line'?'<i>P</i>':pn(t.con==='c1'?x:y),g=wallSel<8?0:wallSel<16?1:2;
+  $('#cur').innerHTML=`第 ${wallSel+1} 个，属于第 ${'①②③'[g]} 类`;
+  $('#cur2').innerHTML=`选 ${pairName(t.p)}，顶角在 ${M(ap)}。`;
+}
+
+/* ---------- 证明 ---------- */
+function proofPanel(v){
+  const f=(v-3)/(v-1),n=x=>x<.01?x.toFixed(4):x>.99?x.toFixed(4):x.toFixed(2);
+  $('#u1').style.width=f*100+'%';$('#u1').textContent=f>.12?n(f):'';$('#u2').textContent=f<.88?n(1-f):'';
+  $('#pv').innerHTML=M(a2t+' = '+v)+`：${M(n(f)+' + '+n(1-f)+' = 1')}`;
+  $('#qrng').value=Math.min(v,12);fill($('#qrng'));
+  ctl.querySelectorAll('[data-q]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.q===v));
+}
+/* ---------- 拓展 ---------- */
+const PRE=[1.5,2,2.5,3,6,2026];
+function why(v){
+  if(v<2-1e-9)return`椭圆很圆。以短轴端点为圆心的圆都碰不到新的点，只剩四条中垂线，每条 2 个，共 ${M('4 × 2 = 8')}。`;
+  if(v<2+1e-9)return`正好到临界：短轴那两个圆的新交点并到了 ${M(pn('B1')+'、'+pn('B2'))} 上，还不能算，仍是 8 个。再大一点点试试。`;
+  if(v<3-1e-9)return`短轴两端的两个圆开始各贡献 2 个点，共 ${M('8 + 4 = 12')}。`;
+  if(v<3+1e-9)return`${M('<i>a</i> = '+'√3')} 时，${M(pn('B1')+pn('B2'))} 与长轴端点正好构成<b>等边三角形</b>，许多交点落到椭圆顶点上被舍去。只剩每条中垂线上的 1 个，共 4 个。`;
+  return`一长一短时，以短轴端点为圆心的圆也各贡献 2 个点：${M('8 + 4 + 8 = 20')}。这就是开头证明过的情形，${M(a2t)} 再大也不变。`;
+}
+function sliderPanel(v){
+  $('#num').textContent=triangles(v).length;$('#why').innerHTML=why(v);$('#av').innerHTML=M(a2t+' = '+v);
+  $('#rng').value=Math.min(v,8);fill($('#rng'));
+  ctl.querySelectorAll('[data-a]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.a===v));
+}
+const HSUB=[()=>`<p>${M(pn('A2')+pn('B2'))} 作底边，看<span class="kline">中垂线</span>与双曲线有没有交点。联立后</p>
+    <span class="eq">${M('Δ = −'+F('(3'+a2t+' + 5)('+a2t+' − 1)',a2t)+' &lt; 0')}</span><p>没有交点。</p>${tally('0','个')}`,
+  ()=>`<p><span class="kc1">顶角在 ${M(pn('A2'))}</span>：联立得一正一负两个 ${M('<i>x</i>')}，正的大于 ${M('<i>a</i>')}，在右支上有上下 2 个点；负的在 ${M('−<i>a</i>')} 与 0 之间，舍去。</p>
+    <p><span class="kc2">顶角在 ${M(pn('B2'))}</span>：${M('<i>y</i> = 0')}（舍去）或 ${M('<i>y</i> = '+F('2','2027'))}，左右各 1 个点。</p>
+    ${tally('2 + 2 = 4','4 组，共 4 × 4 = 16 个')}`];
+const bodies={
+  proof:()=>`<p><span class="kc1">短轴两端</span>，圆心在短轴端点：${M('|<i>y</i>| = '+F(a2t+' − 3',a2t+' − 1'))}</p>
+    <p><span class="kc2">一长一短</span>，圆心在短轴端点：${M('|<i>y</i>| = '+F('2',a2t+' − 1'))}</p>
+    <div class="unit"><i id="u1"></i><i id="u2"></i></div><div class="ends"><span>0</span><span id="pv"></span><span>1</span></div>
+    <p>两个分数<b>相加恰好是 1</b>。${M(a2t+' &gt; 3')} 时它们都是正数，所以都在 0 与 1 之间：每个圆总与椭圆交于左右 2 个点，而且不是顶点。</p>
+    <p>${M('<i>a</i>')} 变化时，点只会移动，不会增减，<b>个数不变</b>。证毕。</p>`,
+  explore:()=>`<div class="bars" id="bars"></div><div id="say" class="say"></div>
+    ${tally('<span id="cnt">0</span>','个已找到，会留在图上')}<p class="hint" id="tip" style="margin-top:.6rem"></p>`,
+  chart:()=>`${tally('8 + 8 + 4 = 20','个').replace('class="tally"','class="tally" style="margin:0 0 .9rem"')}
+    <p><span class="key"></span>实线与<span class="key k2" style="margin-left:.5rem"></span>虚线是两个不同的三角形，二选一，不是同时取。</p><div id="ct"></div>`,
+  wall:()=>`<p id="cur" style="font-size:1.25rem;margin-bottom:.2rem"></p><p id="cur2"></p>
+    <p class="hint">小图按 ①、②、③ 的顺序排列：前两行、中两行、最后一行。</p>`,
+  slider:()=>`<div class="big"><b id="num"></b><span>个三角形，<span id="av"></span></span></div>
+    <p id="why"></p><p class="hint">慢慢拖过 2 和 3，个数在这两处突变。</p>`};
+/* 需要手点的控件都在屏幕下方 */
+function controls(st){
+  if(st.mode==='explore')return`<div class="set">${EXP.map((E,i)=>`<button class="pick" data-e="${i}" aria-pressed="${i===ex}">${E.n}<br>${E.k||pairName(E.p)}</button>`).join('')}</div>
+    <label class="slide"><span>移动 ${M('<i>P</i>')}</span><input type="range" id="prng" min="0" max="180" step="0.5" aria-label="点 P 的位置"></label>`;
+  if(st.mode==='proof')return`<div class="slide"><span>${M(a2t)}</span><input type="range" id="qrng" min="3.1" max="12" step="0.1" aria-label="a 的平方"></div>
+    <div class="set">${[3.1,4,6,12,2026].map(v=>`<button class="pick" data-q="${v}">${v}</button>`).join('')}</div>`;
+  if(st.mode==='chart')return`<div class="set">${['全部','① 8 个','② 8 个','③ 4 个'].map((n,i)=>`<button class="pick" data-g="${i}" aria-pressed="${i===grp}">${n}</button>`).join('')}</div>`;
+  if(st.mode==='wall')return`<div class="wall">${ordered(DEMO).map((t,i)=>thumbBtn(t,`data-w="${i}"`,i===wallSel,i+1)).join('')}</div><button class="btn" id="real">看真实比例</button>`;
+  if(st.mode==='slider')return`<div class="slide"><span>${M(a2t)}</span><input type="range" id="rng" min="1.1" max="8" step="0.05" aria-label="a 的平方"></div>
+    <div class="set">${PRE.map(v=>`<button class="pick" data-a="${v}">${v}</button>`).join('')}</div>`;
+  if(st.pair!=null&&!st.nopts){
+    const v=st.hyp?4:DEMO,ok=cand(st)(st.pair,v).filter(c=>c.ok&&st.show.includes(c.con)),d=ok.findIndex(c=>c.con===st.show.at(-1));
+    return(st.sub?`<div class="set">${['作底边','作腰'].map((n,i)=>`<button class="pick" data-h="${i}" aria-pressed="${i===+(st.show[0]!=='line')}">${n}</button>`).join('')}</div>`:'')
+      +(ok.length?`<div class="set">${ok.map((t,i)=>thumbBtn(t,`data-t="${i}"`,i===Math.max(d,0),i+1,st.hyp)).join('')}</div>`:'');
+  }
+  return'';
+}
+const fill=e=>e.style.setProperty('--v',(e.value-e.min)/(e.max-e.min)*100+'%');
+const press=(attr,b)=>ctl.querySelectorAll(`[${attr}]`).forEach(x=>x.setAttribute('aria-pressed',x===b));
+function pickTri(i){sel=i;wantMorph=true;press('data-t',ctl.querySelector(`[data-t="${i}"]`));draw(false)}
+function syncP(){const r=$('#prng');if(r){r.value=pval();fill(r)}}
+ctl.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.e){ex=+b.dataset.e;setP(60);press('data-e',b);syncP();explorePanel();tween(a2,()=>{draw(false);explorePanel()})}
+  if(b.dataset.h){const st=STEPS[cur];st.show=+b.dataset.h?['c1','c2']:['line'];sel=null;ctl.innerHTML=controls(st);$('#hs').innerHTML=HSUB[+b.dataset.h]();prevKeys=new Set();draw(true)}
+  if(b.dataset.q){const v=+b.dataset.q;proofPanel(v);tween(v,()=>draw(false))}
+  if(b.dataset.g){grp=+b.dataset.g;press('data-g',b);chartText();draw(true)}
+  if(b.dataset.t)pickTri(+b.dataset.t);
+  if(b.dataset.w){wallSel=+b.dataset.w;wantMorph=!raf;press('data-w',b);wallText();if(!raf)draw(false)}
+  if(b.id==='real'){const to=a2>100?DEMO:2026;b.textContent=to>100?'回演示比例':'看真实比例';tween(to,()=>draw(false))}
+  if(b.dataset.a){const v=+b.dataset.a;sliderPanel(v);tween(v,()=>draw(false))}
+});
+ctl.addEventListener('input',ev=>{
+  fill(ev.target);
+  if(ev.target.id==='prng'&&!raf){setP(+ev.target.value);draw(false);explorePanel()}
+  if(ev.target.id==='qrng'){cancelAnimationFrame(raf);raf=0;a2=Math.round(ev.target.value*10)/10;proofPanel(a2);draw(false)}
+  if(ev.target.id==='rng'){cancelAnimationFrame(raf);raf=0;a2=Math.round(ev.target.value*100)/100;sliderPanel(a2);draw(false)}
+});
+
+/* ---------- 导航 ---------- */
+$('#nav').innerHTML=CH.map((c,i)=>`<button data-c="${i}">${c}</button>`).join('');
+$('#nav').onclick=e=>{const c=e.target.dataset.c;if(c!=null)go(STEPS.findIndex(s=>s.ch==c))};
+function go(i){
+  i=Math.max(0,Math.min(STEPS.length-1,i));cur=i;sel=null;const st=STEPS[i];
+  panel.innerHTML=`<h2>${st.title}</h2>${st.html||(st.sub?`<div id="hs">${HSUB[+(st.show[0]!=='line')]()}</div>`:bodies[st.mode]())}`;panel.scrollTop=0;ctl.innerHTML=controls(st);if(st.mode==='explore')syncP();if(st.mode==='wall')wallText();if(st.mode==='chart'){grp=0;ctl.innerHTML=controls(st);chartText()}
+  document.querySelectorAll('[data-c]').forEach((b,k)=>{b.setAttribute('aria-current',k===st.ch);});
+  $('#prev').disabled=i===0;$('#next').disabled=i===STEPS.length-1;
+  $('#pos').textContent=`${i+1} / ${STEPS.length}`;
+  history.replaceState(null,'','#'+(i+1));
+  if(st.mode==='slider')sliderPanel(st.a2);if(st.mode==='proof')proofPanel(st.a2);
+  if(st.hyp){cancelAnimationFrame(raf);raf=0;a2=st.a2;prevKeys=new Set()}
+  tween(st.a2,()=>{draw(true);if(st.mode==='explore')explorePanel();});
+  if(raf)draw(false);
+}
+$('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+function setSide(left){document.body.classList.toggle('left',left);$('#swap').textContent=left?'换到右边':'换到左边';store('math-side',left?'left':'right')}
+$('#swap').onclick=()=>setSide(!document.body.classList.contains('left'));
+setSide(store('math-side')==='left');
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+document.addEventListener('fullscreenchange',()=>$('#full').textContent=document.fullscreenElement?'退出全屏':'全屏');
+addEventListener('keydown',e=>{
+  if(e.target.type==='range'||e.ctrlKey||e.metaKey||e.altKey)return;
+  const onBtn=e.target.tagName==='BUTTON';
+  if(e.key==='ArrowRight'||e.key==='PageDown'||(e.key===' '&&!onBtn)){e.preventDefault();go(cur+1)}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur-1)}
+});
+addEventListener('hashchange',()=>{const n=parseInt(location.hash.slice(1));if(n&&n-1!==cur)go(n-1)});
+addEventListener('contextmenu',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault()});
+new ResizeObserver(([e])=>{const q=e.contentRect;if(!raf&&(Math.abs(q.width-S.rw)>.5||Math.abs(q.height-S.rh)>.5))draw(false)}).observe($('#stage'));
+{const n=(parseInt(location.hash.slice(1))||1)-1;a2=(STEPS[n]||STEPS[0]).a2;go(n)}
+</script>
+</body>
+</html>
